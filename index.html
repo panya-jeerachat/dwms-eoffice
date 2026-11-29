@@ -153,17 +153,35 @@ body.mini .nav-item.pin .nav-ico{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--gold)
 
 /* ---------------- ส่วนแสดงผล ---------------- */
 .main{flex:1;min-width:0;height:100%;display:flex;flex-direction:column}
-/* ---------- สถิติการเข้าชม (ท้ายหน้า ไม่รบกวนเนื้อหา) ---------- */
-.vstats{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 18px;margin:22px 0 4px;padding:12px 14px;
-  border-top:1px dashed var(--line);color:var(--muted);font-size:13px}
-.vstats .vs-t{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--text)}
-.vstats svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.vstats b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;margin-left:2px}
-.vstats .vs-on i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10B981;margin-right:6px;vertical-align:1px;
-  box-shadow:0 0 0 0 rgba(16,185,129,.5);animation:vsPulse 2s infinite}
-@keyframes vsPulse{70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
-.vstats .vs-since{flex-basis:100%;text-align:center;font-size:11.5px}
-@media (prefers-reduced-motion:reduce){ .vstats .vs-on i{animation:none} }
+/* ---------- สถิติการเข้าชม (ท้ายหน้า · การ์ดสีเต็ม) ---------- */
+.vstats{margin:26px 0 6px}
+.vs-head{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:700;margin:0 0 12px}
+.vs-hic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#FF6B5A,#E0243A 50%,#9B0F33);box-shadow:0 6px 14px -6px #E0243A}
+.vs-hic svg,.vs-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.vs-card{position:relative;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(135deg, color-mix(in srgb, var(--a) 13%, var(--surface)), var(--surface) 62%);
+  border:1px solid color-mix(in srgb, var(--a) 28%, var(--line));
+  box-shadow:0 10px 26px -16px color-mix(in srgb, var(--b) 60%, transparent);transition:transform .2s,box-shadow .2s}
+.vs-card::after{content:"";position:absolute;right:-34px;top:-34px;width:110px;height:110px;border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb, var(--a) 26%, transparent), transparent 70%);pointer-events:none}
+.vs-card::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--a),var(--b))}
+.vs-card:hover{transform:translateY(-3px);box-shadow:0 16px 30px -14px color-mix(in srgb, var(--b) 65%, transparent)}
+.vs-ic{position:relative;width:48px;height:48px;border-radius:15px;flex:none;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 10px 18px -8px var(--b)}
+.vs-ic svg{width:24px;height:24px}
+.vs-card > div{min-width:0}
+.vs-l{display:block;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.3}
+.vs-n{font-size:clamp(22px,2vw,28px);font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;
+  background:linear-gradient(135deg,var(--b),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-theme="dark"] .vs-n{background:linear-gradient(135deg,#fff, color-mix(in srgb, var(--a) 60%, #fff));-webkit-background-clip:text;background-clip:text}
+.vs-u{font-size:12px;font-weight:600;color:var(--muted);margin-left:5px}
+.vs-ping{position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:#22C55E;border:2px solid var(--surface)}
+.vs-ping::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:#22C55E;animation:vsPing 1.8s cubic-bezier(0,0,.2,1) infinite}
+@keyframes vsPing{75%,100%{transform:scale(2.4);opacity:0}}
+@media (max-width:1100px){ .vs-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:420px){ .vs-card{padding:12px 13px;gap:10px} .vs-ic{width:40px;height:40px;border-radius:12px} .vs-ic svg{width:20px;height:20px} }
+@media (prefers-reduced-motion:reduce){ .vs-ping::after{animation:none} .vs-card{transition:none} }
 
 /* ---------- บัญชีผู้ใช้ (Google @msu.ac.th) ---------- */
 .acct{position:relative;margin-left:auto;display:flex;align-items:center;flex:none}
@@ -766,12 +784,25 @@ a.tile{text-decoration:none;color:inherit}
         <div id="grid" hidden></div>
         <!-- สถิติการเข้าชมเว็บไซต์ (ท้ายสุดของเนื้อหา) -->
         <section class="vstats" id="vstats" aria-label="สถิติการเข้าชมเว็บไซต์" hidden>
-          <span class="vs-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>สถิติการเข้าชม</span>
-          <span class="vs-i">ผู้เข้าชมวันนี้ <b id="vsToday">–</b></span>
-          <span class="vs-i">ผู้เข้าชมสะสม <b id="vsTotal">–</b></span>
-          <span class="vs-i">เปิดหน้าเว็บสะสม <b id="vsPv">–</b></span>
-          <span class="vs-i vs-on"><i aria-hidden="true"></i>กำลังออนไลน์ <b id="vsOnline">–</b></span>
-          <span class="vs-since" id="vsSince"></span>
+          <div class="vs-head"><span class="vs-hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>สถิติการเข้าชมเว็บไซต์</div>
+          <div class="vs-grid">
+            <div class="vs-card" style="--a:#FF9A3D;--b:#F2442E">
+              <span class="vs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="2.2"/></svg></span>
+              <div><span class="vs-l">ผู้เข้าชมวันนี้</span><b class="vs-n" id="vsToday">–</b><span class="vs-u">คน</span></div>
+            </div>
+            <div class="vs-card" style="--a:#B57BFF;--b:#6D28D9">
+              <span class="vs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.6A5 5 0 0 1 21.5 19"/></svg></span>
+              <div><span class="vs-l">ผู้เข้าชมสะสม</span><b class="vs-n" id="vsTotal">–</b><span class="vs-u">คน</span></div>
+            </div>
+            <div class="vs-card" style="--a:#4FA8FF;--b:#1D4ED8">
+              <span class="vs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <div><span class="vs-l">เปิดหน้าเว็บสะสม</span><b class="vs-n" id="vsPv">–</b><span class="vs-u">ครั้ง</span></div>
+            </div>
+            <div class="vs-card vs-live" style="--a:#34D399;--b:#059669">
+              <span class="vs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M8.5 13a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16.5" r="1.6"/><path d="M2 12a10 10 0 0 1 20 0"/></svg><i class="vs-ping"></i></span>
+              <div><span class="vs-l">กำลังออนไลน์</span><b class="vs-n" id="vsOnline">–</b><span class="vs-u">คน</span></div>
+            </div>
+          </div>
         </section>
       </div>
     </section>
@@ -1204,6 +1235,16 @@ var Visit = null;
 function startVisitStats(){
   if(!NEWS_API || navigator.webdriver || /bot|crawl|spider|slurp|preview|headless|lighthouse/i.test(navigator.userAgent)) return;
   const nf = n => Number(n || 0).toLocaleString('th-TH');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* ตัวเลขนับขึ้นจากค่าเดิมไปค่าใหม่ */
+  function countTo(el, to){
+    const from = Number(el.dataset.v || 0); el.dataset.v = to;
+    if(RM || from === to){ el.textContent = nf(to); return; }
+    const t0 = performance.now(), dur = from ? 600 : 1100;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = nf(Math.round(from + (to - from) * e)); if(k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   const today = new Date().toLocaleDateString('sv-SE');          // yyyy-mm-dd ตามเวลาเครื่อง
   let vid = load('vid'); const isNew = !vid;
   if(!vid){ vid = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''); save('vid', vid); }
@@ -1211,10 +1252,9 @@ function startVisitStats(){
   const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'm' : 'd';
   function show(j){
     if(!j || !j.ok) return;
-    if('today' in j){ $('vsToday').textContent = nf(j.today); $('vsTotal').textContent = nf(j.total); $('vsPv').textContent = nf(j.pageviews);
-      if(j.since) $('vsSince').textContent = 'เริ่มนับสถิติ ' + new Date(j.since + 'T00:00:00').toLocaleDateString('th-TH', { day:'numeric', month:'long', year:'numeric' }) + ' · นับผู้เข้าชม 1 ครั้งต่อเบราว์เซอร์ต่อวัน'; }
-    if('online' in j) $('vsOnline').textContent = nf(Math.max(1, j.online));
     $('vstats').hidden = false;
+    if('today' in j){ countTo($('vsToday'), j.today); countTo($('vsTotal'), j.total); countTo($('vsPv'), j.pageviews); }
+    if('online' in j) countTo($('vsOnline'), Math.max(1, j.online));
   }
   fetch(`${NEWS_API}?action=visit&vid=${vid}&uv=${firstToday ? 1 : 0}&nv=${isNew ? 1 : 0}&dev=${dev}`, { cache:'no-store' })
     .then(r => r.json()).then(j => { if(j.ok) save('vday', today); show(j); }).catch(() => {});
