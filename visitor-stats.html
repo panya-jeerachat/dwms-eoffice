@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>สถิติการเข้าชมเว็บไซต์ — EN-MSU Smart Office</title>
+<!-- ฟอนต์ "มอน้ำชี" (Mornamchi) จาก eng.msu.ac.th เท่านั้น -->
+<link rel="preconnect" href="https://eng.msu.ac.th" crossorigin>
+<link rel="stylesheet" href="https://eng.msu.ac.th/fonts/mornamchi/mornamchi.css">
+<style>
+:root{
+  --bg:#F5EFEF; --surface:#FFFFFF; --surface-2:#FAF5F6; --text:#2A1B1D; --muted:#76666A; --line:#EADADC;
+  --accent:#B3122E; --gold:#F2B705; --ok:#0F7A4C; --warn:#9A6200;
+  --c-uv:#E0243A; --c-pv:#F5B4BE; --c-nv:#2F6BFF; --c-mob:#0EA5A4; --c-desk:#7C4DFF;
+  --grad-hot:linear-gradient(135deg,#FF6B5A,#E0243A 45%,#9B0F33);
+  --shadow:0 10px 28px rgba(60,10,30,.07);
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#140E10; --surface:#1F1719; --surface-2:#271D20; --text:#F5EAEB; --muted:#B5A3A6; --line:#3A2B2E; --c-pv:#6B2A35; --shadow:0 10px 28px rgba(0,0,0,.35);
+}}
+:root[data-theme="dark"]{ --bg:#140E10; --surface:#1F1719; --surface-2:#271D20; --text:#F5EAEB; --muted:#B5A3A6; --line:#3A2B2E; --c-pv:#6B2A35; --shadow:0 10px 28px rgba(0,0,0,.35); }
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55;
+  font-family:"Mornamchi","Noto Sans Thai","Sarabun","Leelawadee UI",Tahoma,sans-serif;font-synthesis:none}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 14px;
+  font-weight:600;font-size:14px;color:inherit;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{border:0;color:#fff;background:var(--grad-hot)}
+.in{border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:8px 10px}
+
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;padding:12px clamp(14px,3vw,30px);
+  background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--grad-hot);flex:none}
+.top h1{margin:0;font-size:18px;line-height:1.25}
+.top h1 small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.top .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:13px;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--text)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+
+.wrap{max-width:1280px;margin:0 auto;padding:18px clamp(14px,3vw,30px) 60px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;margin-bottom:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.filters label{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.filters .sp{flex:1}
+
+.rhead{padding:22px 24px;border-radius:20px;color:#fff;margin-bottom:16px;background:linear-gradient(120deg,#FF7A59,#E0243A 40%,#9B0F33 75%,#5B0A1E);box-shadow:0 16px 36px -14px rgba(155,15,51,.5)}
+.rhead .k{font-size:13px;opacity:.92;font-weight:600}
+.rhead h2{margin:2px 0 2px;font-size:clamp(22px,2.8vw,30px);line-height:1.25}
+.rhead .p{font-size:14.5px;opacity:.95}
+.rhead .m{font-size:12.5px;opacity:.85;margin-top:6px}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.15;margin-top:4px}
+.kpi .v small{font-size:13px;font-weight:600;color:var(--muted);margin-left:4px}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi .d{font-size:12px;font-weight:700;margin-left:6px}
+.up{color:var(--ok)}.down{color:var(--accent)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);break-inside:avoid}
+.card h3{margin:0 0 2px;font-size:16px}
+.card .sub{margin:0 0 12px;font-size:12.5px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+
+.chart{display:flex;align-items:flex-end;gap:3px;height:230px;padding-top:18px;border-bottom:1px solid var(--line);overflow-x:auto}
+.cbar{flex:1 0 12px;min-width:12px;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.cbar .pv,.cbar .uv{position:absolute;bottom:0;border-radius:5px 5px 0 0;width:78%}
+.cbar .pv{background:var(--c-pv)}
+.cbar .uv{background:var(--c-uv);width:52%}
+.cbar .v{position:absolute;font-size:10.5px;font-weight:700;color:var(--muted);transform:translateY(-100%);white-space:nowrap}
+.cbar:hover{background:var(--surface-2);border-radius:6px}
+.xl{display:flex;gap:3px;overflow:hidden}
+.xl span{flex:1 0 12px;min-width:12px;text-align:center;font-size:10.5px;color:var(--muted);padding-top:4px;white-space:nowrap;overflow:hidden}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12.5px;color:var(--muted);font-weight:700;background:var(--surface-2);white-space:nowrap}
+td.r,th.r{text-align:right}
+tr.q td{background:var(--surface-2);font-weight:700}
+tr.fy td{background:color-mix(in srgb, var(--accent) 8%, var(--surface));font-weight:700}
+tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.tw{overflow-x:auto}
+.logbox{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.logbox th{position:sticky;top:0}
+.sysbar{display:flex;align-items:center;gap:8px}
+.sysbar span{flex:1;height:9px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.sysbar span i{display:block;height:100%;background:var(--grad-hot);border-radius:99px}
+.dev{display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--surface-2);margin:8px 0}
+.notes{font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.notes b{color:var(--text)}
+.notes ul{margin:4px 0 0;padding-left:18px}
+.empty{text-align:center;color:var(--muted);padding:28px 10px}
+.gate{max-width:440px;margin:70px auto;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px}
+
+@media (max-width:1000px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .grid2{grid-template-columns:1fr} }
+@media (max-width:640px){ .top .chip{display:none} .kpi .v{font-size:23px} }
+@page{size:A4;margin:11mm}
+@media print{
+  :root{--bg:#fff;--surface:#fff;--surface-2:#F5F1F2;--line:#DCD2D4;--shadow:none}
+  body{font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .top,.filters,.no-print{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .kpis{grid-template-columns:repeat(4,1fr);gap:6px}.kpi{padding:8px 10px}.kpi .v{font-size:18px}
+  .card{padding:10px 12px;margin-bottom:8px}.chart{height:150px}
+  .logbox{max-height:none;overflow:visible;border:0}.logbox th{position:static}
+  .rhead{padding:14px 16px;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+  <h1>สถิติการเข้าชมเว็บไซต์<small>EN-MSU Smart Office · คณะวิศวกรรมศาสตร์ มหาวิทยาลัยมหาสารคาม</small></h1>
+  <span class="sp"></span>
+  <span class="chip"><i class="dot"></i>กำลังออนไลน์ <b id="liveOn">–</b></span>
+  <span class="chip">วันนี้ <b id="liveToday">–</b> คน</span>
+  <a class="btn" href="news-admin.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>หน้าลงข่าว</a>
+</header>
+
+<main class="wrap">
+  <div class="gate" id="gate" hidden>
+    <h2 style="margin-top:0">กรุณาเข้าสู่ระบบ</h2>
+    <p style="color:var(--muted)">รายงานนี้ดูได้เฉพาะบุคลากรที่มีบัญชีในระบบข่าวประชาสัมพันธ์</p>
+    <a class="btn primary" href="news-admin.html">เข้าสู่ระบบ</a>
+  </div>
+  <div class="empty" id="loading">กำลังโหลดข้อมูลสถิติ…</div>
+
+  <div id="app" hidden>
+    <div class="filters">
+      <label>ปีงบประมาณ <select class="in" id="fy"></select></label>
+      <label>ช่วงเวลา <select class="in" id="per">
+        <option value="y">ทั้งปีงบประมาณ</option>
+        <option value="h1">ครึ่งปีแรก (ต.ค.–มี.ค.)</option><option value="h2">ครึ่งปีหลัง (เม.ย.–ก.ย.)</option>
+        <option value="q1">ไตรมาส 1 (ต.ค.–ธ.ค.)</option><option value="q2">ไตรมาส 2 (ม.ค.–มี.ค.)</option>
+        <option value="q3">ไตรมาส 3 (เม.ย.–มิ.ย.)</option><option value="q4">ไตรมาส 4 (ก.ค.–ก.ย.)</option>
+        <option value="m">รายเดือน</option><option value="c">กำหนดช่วงวันที่เอง</option></select></label>
+      <label id="mWrap" hidden>เดือน <select class="in" id="mon"></select></label>
+      <span id="cWrap" hidden><input class="in" type="date" id="from"> – <input class="in" type="date" id="to"></span>
+      <span class="sp"></span>
+      <button class="btn" id="csv"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 18v2h16v-2"/></svg>ส่งออก Excel (CSV)</button>
+      <button class="btn primary" id="print"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>พิมพ์ / บันทึก PDF</button>
+    </div>
+
+    <section class="rhead">
+      <div class="k">รายงานสถิติการเข้าชมเว็บไซต์ EN-MSU Smart Office</div>
+      <h2 id="rTitle"></h2>
+      <div class="p" id="rPeriod"></div>
+      <div class="m" id="rMeta"></div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 id="chTitle">แนวโน้มการเข้าชม</h3><p class="sub" id="chSub"></p>
+        <div id="chart"></div>
+        <div class="legend"><span><i style="background:var(--c-uv)"></i>ผู้เข้าชม</span><span><i style="background:var(--c-pv)"></i>เปิดหน้าเว็บ</span></div>
+      </div>
+      <div class="card">
+        <h3>ระบบงานที่ถูกเปิดใช้</h3><p class="sub">จำนวนครั้งที่กดเปิดระบบจากเมนูของหน้า EN-MSU Smart Office ในช่วงที่เลือก</p>
+        <div id="systems"></div>
+        <h3 style="margin-top:18px">อุปกรณ์ของผู้เข้าชม</h3>
+        <div id="device"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 id="mTitle">สรุปรายเดือน</h3><p class="sub">ปีงบประมาณที่เลือก แยกรายเดือน พร้อมยอดรวมรายไตรมาส ครึ่งปี และทั้งปี</p>
+      <div class="tw"><table id="monthly"></table></div>
+    </div>
+
+    <div class="card">
+      <h3 id="logTitle">ทะเบียนสถิติรายวัน</h3>
+      <p class="sub">ข้อมูลรายวันจากแผ่นงาน visit_daily ใช้เป็นหลักฐานอ้างอิงและตรวจสอบย้อนกลับได้ (วันนี้แสดงยอดสด)</p>
+      <div class="logbox"><table id="log"></table></div>
+    </div>
+
+    <div class="notes" id="notes"></div>
+  </div>
+</main>
+
+<script>
+/* URL ของ Web App — ต้องเป็นค่าเดียวกับ NEWS_API ใน index.html และ news-admin.html */
+const NEWS_API = "https://script.google.com/macros/s/AKfycbw3rvUK2QZAFQgFHyRzPkmQ9Z88lFugDFM-V32Tco7KM_T9hZ_BGT8-6mktL3LY2NueBA/exec";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (n, d = 0) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits:d, maximumFractionDigits:d });
+const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MONL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+try{ const t = localStorage.getItem('eoffice-theme'); if(t) document.documentElement.dataset.theme = t; }catch(e){}
+let token = null; try{ token = sessionStorage.getItem('eoffice-news-token'); }catch(e){}
+
+/* ---------- วันที่ / ปีงบประมาณ (1 ต.ค. – 30 ก.ย.) ---------- */
+const D = s => new Date(s + 'T00:00:00');
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((D(b) - D(a)) / 86400000) + 1;
+const fyOf = s => +s.slice(0, 4) + 543 + (+s.slice(5, 7) >= 10 ? 1 : 0);
+const thLong = s => D(s).toLocaleDateString('th-TH', { day:'numeric', month:'long', year:'numeric' });
+const thShort = s => D(s).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' });
+function fyRange(fy){ const y = fy - 543; return [iso(new Date(y - 1, 9, 1)), iso(new Date(y, 8, 30))]; }
+/* ช่วงเวลาที่เลือก → [from, to, ชื่อช่วง] */
+function periodRange(){
+  const fy = +$('fy').value, per = $('per').value, y = fy - 543;
+  const R = (m1, y1, m2, y2) => [iso(new Date(y1, m1, 1)), iso(new Date(y2, m2 + 1, 0))];
+  switch(per){
+    case 'h1': return [...R(9, y - 1, 2, y), `ปีงบประมาณ ${fy} ครึ่งปีแรก`];
+    case 'h2': return [...R(3, y, 8, y), `ปีงบประมาณ ${fy} ครึ่งปีหลัง`];
+    case 'q1': return [...R(9, y - 1, 11, y - 1), `ปีงบประมาณ ${fy} ไตรมาสที่ 1`];
+    case 'q2': return [...R(0, y, 2, y), `ปีงบประมาณ ${fy} ไตรมาสที่ 2`];
+    case 'q3': return [...R(3, y, 5, y), `ปีงบประมาณ ${fy} ไตรมาสที่ 3`];
+    case 'q4': return [...R(6, y, 8, y), `ปีงบประมาณ ${fy} ไตรมาสที่ 4`];
+    case 'm': { const [yy, mm] = $('mon').value.split('-').map(Number); return [...R(mm - 1, yy, mm - 1, yy), `เดือน${MONL[mm - 1]} ${yy + 543}`]; }
+    case 'c': { let a = $('from').value || DATA.today, b = $('to').value || DATA.today; if(a > b) [a, b] = [b, a]; return [a, b, 'ช่วงวันที่ที่กำหนด']; }
+    default: return [...fyRange(fy), `ปีงบประมาณ ${fy}`];
+  }
+}
+
+/* ---------- ข้อมูล ---------- */
+let DATA = null, BY = {};
+async function api(action, extra){
+  const r = await fetch(NEWS_API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token }, extra || {})) });
+  const j = await r.json();
+  if(!j.ok){ const e = new Error(j.error || 'เกิดข้อผิดพลาด'); e.code = j.code; throw e; }
+  return j;
+}
+async function init(){
+  if(!token){ $('loading').hidden = true; $('gate').hidden = false; return; }
+  try{
+    DATA = await api('visitStats', { from:'0000-01-01' });
+    BY = {}; DATA.days.forEach(d => BY[d.date] = d);
+    $('liveOn').textContent = nf(DATA.online); $('liveToday').textContent = nf((BY[DATA.today] || {}).uv);
+    setupFilters();
+    $('loading').hidden = true; $('app').hidden = false;
+    render();
+  }catch(err){
+    $('loading').hidden = true;
+    if(err.code === 'AUTH'){ $('gate').hidden = false; return; }
+    $('loading').hidden = false; $('loading').textContent = err.message;
+  }
+}
+function setupFilters(){
+  const cur = fyOf(DATA.today), first = DATA.since ? fyOf(DATA.since) : cur;
+  let h = ''; for(let y = cur; y >= Math.min(first, cur); y--) h += `<option value="${y}">${y}${y === cur ? ' (ปัจจุบัน)' : ''}</option>`;
+  $('fy').innerHTML = h;
+  fillMonths();
+  $('from').value = DATA.since || DATA.today; $('to').value = DATA.today;
+  ['fy','per','mon','from','to'].forEach(id => $(id).addEventListener('change', () => { if(id === 'fy') fillMonths(); render(); }));
+}
+function fillMonths(){
+  const y = +$('fy').value - 543, opts = [];
+  for(let i = 0; i < 12; i++){ const d = new Date(y - 1, 9 + i, 1); opts.push(`<option value="${d.getFullYear()}-${d.getMonth() + 1}">${MONL[d.getMonth()]} ${d.getFullYear() + 543}</option>`); }
+  $('mon').innerHTML = opts.join('');
+  const t = D(DATA.today), key = `${t.getFullYear()}-${t.getMonth() + 1}`;
+  if([...$('mon').options].some(o => o.value === key)) $('mon').value = key;
+}
+
+/* รวมยอดของช่วง */
+function sum(from, to){
+  const o = { uv:0, nv:0, pv:0, mobile:0, desktop:0, peak:0, peakDay:null, maxUv:0, maxDay:null, systems:{}, days:[] };
+  Object.keys(BY).forEach(k => { if(k < from || k > to) return; const d = BY[k]; o.days.push(d);
+    o.uv += d.uv; o.nv += d.nv; o.pv += d.pv; o.mobile += d.mobile; o.desktop += d.desktop;
+    if(d.peakOnline > o.peak){ o.peak = d.peakOnline; o.peakDay = k; }
+    if(d.uv > o.maxUv){ o.maxUv = d.uv; o.maxDay = k; }
+    Object.entries(d.systems || {}).forEach(([s, n]) => o.systems[s] = (o.systems[s] || 0) + n); });
+  o.days.sort((a, b) => a.date.localeCompare(b.date));
+  /* วันที่นับได้จริง: ตั้งแต่วันเริ่มนับ ถึงวันนี้ */
+  const a = DATA.since && DATA.since > from ? DATA.since : from, b = DATA.today < to ? DATA.today : to;
+  o.countDays = a <= b && DATA.since ? daysBetween(a, b) : 0;
+  return o;
+}
+const pct = (a, b) => b ? (a - b) / b * 100 : null;
+const delta = (a, b) => { const p = pct(a, b); return p === null ? '' : `<span class="d ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${nf(Math.abs(p), 1)}%</span>`; };
+
+let CUR = null;
+function render(){
+  const per = $('per').value;
+  $('mWrap').hidden = per !== 'm'; $('cWrap').hidden = per !== 'c';
+  const [from, to, label] = periodRange();
+  const S = sum(from, to);
+  /* ช่วงก่อนหน้าที่ยาวเท่ากัน (ใช้เปรียบเทียบแนวโน้ม) */
+  const len = daysBetween(from, to), pFrom = addDays(from, -len), pTo = addDays(from, -1);
+  /* เปรียบเทียบเฉพาะเมื่อช่วงก่อนหน้ามีข้อมูลครบทั้งช่วง (ไม่เทียบกับช่วงที่ยังไม่เริ่มเก็บสถิติ) */
+  const P = DATA.since && pFrom >= DATA.since ? sum(pFrom, pTo) : { uv:0, pv:0, nv:0, none:true };
+  CUR = { from, to, label, S };
+  $('rTitle').textContent = label;
+  $('rPeriod').textContent = `${thLong(from)} – ${thLong(to)}`;
+  $('rMeta').textContent = `เริ่มเก็บสถิติ ${DATA.since ? thLong(DATA.since) : '—'} · ข้อมูล ณ ${DATA.generated} น.` +
+    (DATA.since && from < DATA.since ? ' · ช่วงก่อนวันเริ่มเก็บสถิติไม่มีข้อมูลในระบบ' : '');
+  const avg = S.countDays ? S.uv / S.countDays : 0, mob = S.mobile + S.desktop ? S.mobile / (S.mobile + S.desktop) * 100 : 0;
+  const K = [
+    ['ผู้เข้าชม', nf(S.uv), 'คน', delta(S.uv, P.uv), P.none ? 'ช่วงก่อนหน้ายังไม่มีข้อมูลครบ จึงไม่เปรียบเทียบ' : `ช่วงก่อนหน้า ${nf(P.uv)} คน`],
+    ['เปิดหน้าเว็บ', nf(S.pv), 'ครั้ง', delta(S.pv, P.pv), P.none ? 'ทุกครั้งที่โหลดหน้า' : `ช่วงก่อนหน้า ${nf(P.pv)} ครั้ง`],
+    ['ผู้เข้าชมใหม่', nf(S.nv), 'เบราว์เซอร์', delta(S.nv, P.nv), 'เข้าเว็บไซต์ครั้งแรก'],
+    ['เฉลี่ยผู้เข้าชมต่อวัน', nf(avg, 1), 'คน', '', S.countDays ? `จาก ${nf(S.countDays)} วันที่มีการเก็บข้อมูล` : '-'],
+    ['หน้าเว็บต่อผู้เข้าชม', nf(S.uv ? S.pv / S.uv : 0, 2), 'หน้า', '', 'เปิดหน้าเว็บ ÷ ผู้เข้าชม'],
+    ['วันที่ผู้เข้าชมสูงสุด', nf(S.maxUv), 'คน', '', S.maxDay ? thLong(S.maxDay) : '-'],
+    ['ออนไลน์พร้อมกันสูงสุด', nf(S.peak), 'คน', '', S.peakDay ? thLong(S.peakDay) : '-'],
+    ['เข้าชมจากมือถือ', nf(mob, 1), '%', '', `มือถือ ${nf(S.mobile)} · คอมพิวเตอร์ ${nf(S.desktop)}`]
+  ];
+  $('kpis').innerHTML = K.map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v num">${k[1]}<small>${k[2]}</small>${k[3]}</div><div class="s">${esc(k[4])}</div></div>`).join('');
+  renderChart(from, to); renderSystems(S); renderDevice(S); renderMonthly(); renderLog(S); renderNotes();
+}
+
+/* กราฟ: ≤ 62 วัน แสดงรายวัน มากกว่านั้นแสดงรายเดือน */
+function renderChart(from, to){
+  const n = daysBetween(from, to), daily = n <= 62, pts = [];
+  if(daily){ for(let i = 0; i < n; i++){ const d = addDays(from, i), r = BY[d] || {}; pts.push({ k:d, l: n <= 31 ? String(+d.slice(8)) : (+d.slice(8) === 1 || i === 0 ? thShort(d) : ''), t: thLong(d), uv:r.uv || 0, pv:r.pv || 0 }); } }
+  else { let d = D(from); d.setDate(1); const end = D(to);
+    while(d <= end){ const y = d.getFullYear(), m = d.getMonth(), a = iso(new Date(y, m, 1)), b = iso(new Date(y, m + 1, 0)), s = sum(a < from ? from : a, b > to ? to : b);
+      pts.push({ k:a, l:`${MON[m]} ${String(y + 543).slice(2)}`, t:`${MONL[m]} ${y + 543}`, uv:s.uv, pv:s.pv }); d = new Date(y, m + 1, 1); } }
+  const max = Math.max(1, ...pts.map(p => p.pv));
+  $('chTitle').textContent = daily ? 'ผู้เข้าชมรายวัน' : 'ผู้เข้าชมรายเดือน';
+  $('chSub').textContent = daily ? 'แท่งเข้ม = ผู้เข้าชม · แท่งจาง = เปิดหน้าเว็บ' : 'ช่วงยาวเกิน 62 วัน จึงสรุปเป็นรายเดือน';
+  $('chart').innerHTML = `<div class="chart">${pts.map(p => `<div class="cbar" title="${esc(p.t)}: ผู้เข้าชม ${nf(p.uv)} · เปิดหน้าเว็บ ${nf(p.pv)}">
+      <span class="pv" style="height:${p.pv / max * 92}%"></span><span class="uv" style="height:${p.uv / max * 92}%"></span>
+      ${!daily && p.uv ? `<span class="v" style="bottom:${p.pv / max * 92}%">${nf(p.uv)}</span>` : ''}</div>`).join('')}</div>
+    <div class="xl">${pts.map(p => `<span>${esc(p.l)}</span>`).join('')}</div>`;
+}
+function renderSystems(S){
+  const L = Object.entries(S.systems).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...L.map(x => x[1])), tot = L.reduce((s, x) => s + x[1], 0);
+  $('systems').innerHTML = L.length ? `<table><tbody>${L.map(([id, n], i) => `<tr><td style="width:28px" class="num">${i + 1}</td>
+      <td>${esc(DATA.systemNames[id] || (id === 'attendance' ? 'ลงเวลาปฏิบัติราชการ' : id))}</td>
+      <td style="width:38%"><div class="sysbar"><span><i style="width:${n / max * 100}%"></i></span></div></td>
+      <td class="r num"><b>${nf(n)}</b> <span style="color:var(--muted);font-size:12px">(${nf(n / tot * 100, 1)}%)</span></td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">ยังไม่มีการเปิดระบบในช่วงนี้</div>';
+}
+function renderDevice(S){
+  const t = S.mobile + S.desktop;
+  $('device').innerHTML = t ? `<div class="dev"><span style="width:${S.mobile / t * 100}%;background:var(--c-mob)"></span><span style="width:${S.desktop / t * 100}%;background:var(--c-desk)"></span></div>
+    <div class="legend"><span><i style="background:var(--c-mob)"></i>มือถือ/แท็บเล็ต ${nf(S.mobile)} (${nf(S.mobile / t * 100, 1)}%)</span>
+    <span><i style="background:var(--c-desk)"></i>คอมพิวเตอร์ ${nf(S.desktop)} (${nf(S.desktop / t * 100, 1)}%)</span></div>` : '<div class="empty">ยังไม่มีข้อมูล</div>';
+}
+/* ตารางรายเดือนของปีงบประมาณ + ยอดไตรมาส/ครึ่งปี/ทั้งปี */
+function renderMonthly(){
+  const fy = +$('fy').value, y = fy - 543, rows = [];
+  $('mTitle').textContent = `สรุปรายเดือน ปีงบประมาณ ${fy}`;
+  const line = (cls, name, a, b) => { const s = sum(a, b), avg = s.countDays ? s.uv / s.countDays : 0;
+    return `<tr class="${cls}"><td>${name}</td><td class="r num">${nf(s.uv)}</td><td class="r num">${nf(s.nv)}</td><td class="r num">${nf(s.pv)}</td>
+      <td class="r num">${s.countDays ? nf(avg, 1) : '–'}</td><td class="r num">${nf(s.maxUv)}</td><td class="r num">${nf(s.peak)}</td><td class="r num">${s.countDays || '–'}</td></tr>`; };
+  for(let q = 0; q < 4; q++){
+    for(let i = 0; i < 3; i++){ const d = new Date(y - 1, 9 + q * 3 + i, 1), a = iso(d), b = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+      rows.push(line(a.slice(0, 7) === DATA.today.slice(0, 7) ? 'cur' : '', `${MONL[d.getMonth()]} ${d.getFullYear() + 543}`, a, b)); }
+    const qa = iso(new Date(y - 1, 9 + q * 3, 1)), qb = iso(new Date(y - 1, 9 + q * 3 + 3, 0));
+    rows.push(line('q', `รวมไตรมาสที่ ${q + 1}`, qa, qb));
+    if(q === 1) rows.push(line('q', 'รวมครึ่งปีแรก (ต.ค.–มี.ค.)', iso(new Date(y - 1, 9, 1)), iso(new Date(y, 3, 0))));
+    if(q === 3) rows.push(line('q', 'รวมครึ่งปีหลัง (เม.ย.–ก.ย.)', iso(new Date(y, 3, 1)), iso(new Date(y, 9, 0))));
+  }
+  const [fa, fb] = fyRange(fy); rows.push(line('fy', `รวมทั้งปีงบประมาณ ${fy}`, fa, fb));
+  $('monthly').innerHTML = `<thead><tr><th>เดือน</th><th class="r">ผู้เข้าชม</th><th class="r">ผู้เข้าชมใหม่</th><th class="r">เปิดหน้าเว็บ</th>
+    <th class="r">เฉลี่ย/วัน</th><th class="r">สูงสุด/วัน</th><th class="r">ออนไลน์สูงสุด</th><th class="r">วันที่มีข้อมูล</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+}
+function renderLog(S){
+  const L = S.days.slice().reverse();
+  $('logTitle').textContent = `ทะเบียนสถิติรายวัน (${nf(L.length)} วัน)`;
+  $('log').innerHTML = `<thead><tr><th>วันที่</th><th class="r">ผู้เข้าชม</th><th class="r">ใหม่</th><th class="r">เปิดหน้าเว็บ</th><th class="r">มือถือ</th>
+    <th class="r">คอมพิวเตอร์</th><th class="r">ออนไลน์สูงสุด</th><th class="r">เปิดระบบ</th><th>บันทึกล่าสุด</th></tr></thead>
+    <tbody>${L.map(d => `<tr><td style="white-space:nowrap">${thLong(d.date)}</td><td class="r num">${nf(d.uv)}</td><td class="r num">${nf(d.nv)}</td>
+      <td class="r num">${nf(d.pv)}</td><td class="r num">${nf(d.mobile)}</td><td class="r num">${nf(d.desktop)}</td><td class="r num">${nf(d.peakOnline)}</td>
+      <td class="r num">${nf(Object.values(d.systems || {}).reduce((s, n) => s + n, 0))}</td><td style="white-space:nowrap;color:var(--muted)">${esc(d.updated)}</td></tr>`).join('')
+      || '<tr><td colspan="9" class="empty">ไม่มีข้อมูลในช่วงนี้</td></tr>'}</tbody>`;
+}
+function renderNotes(){
+  $('notes').innerHTML = `<b>นิยามและวิธีเก็บข้อมูล</b><ul>
+    <li><b>ผู้เข้าชม</b> นับ 1 ครั้งต่อเบราว์เซอร์ต่อวัน เมื่อเปิดหน้า EN-MSU Smart Office · <b>ผู้เข้าชมสะสม</b> คือผลรวมผู้เข้าชมรายวัน ไม่ใช่จำนวนคนไม่ซ้ำตลอดกาล</li>
+    <li><b>ผู้เข้าชมใหม่</b> เบราว์เซอร์ที่เข้าเว็บไซต์ครั้งแรก (ถ้าผู้ใช้ล้างข้อมูลเบราว์เซอร์ จะนับเป็นผู้เข้าชมใหม่อีกครั้ง)</li>
+    <li><b>เปิดหน้าเว็บ</b> ทุกครั้งที่โหลดหน้า รวมการรีเฟรช · <b>ออนไลน์พร้อมกันสูงสุด</b> จำนวนเบราว์เซอร์ที่เปิดหน้าอยู่ภายใน 5 นาทีเดียวกันสูงสุดของวัน</li>
+    <li><b>การเปิดระบบ</b> จำนวนครั้งที่กดเปิดระบบงานจากเมนู (กดซ้ำระบบเดิมภายใน 30 วินาทีนับเป็น 1 ครั้ง)</li>
+    <li><b>เปรียบเทียบ ▲▼</b> เทียบกับช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน · <b>ปีงบประมาณ</b> 1 ตุลาคม – 30 กันยายน</li>
+    <li><b>แหล่งข้อมูล</b> แผ่นงาน visit_daily ในฐานข้อมูลระบบ (1 แถวต่อวัน บันทึกทุกชั่วโมงและเมื่อขึ้นวันใหม่) ไม่เก็บ IP ชื่อ หรืออีเมลของผู้เข้าชม
+      · ไม่นับโปรแกรมอัตโนมัติ (bot) ที่ระบุตัว</li></ul>`;
+}
+
+/* ---------- ส่งออก / พิมพ์ ---------- */
+$('csv').onclick = () => {
+  if(!CUR) return;
+  const head = ['วันที่','ปีงบประมาณ','ผู้เข้าชม','ผู้เข้าชมใหม่','เปิดหน้าเว็บ','มือถือ','คอมพิวเตอร์','ออนไลน์สูงสุด','เปิดระบบ (ครั้ง)','รายละเอียดการเปิดระบบ','บันทึกล่าสุด'];
+  const rows = CUR.S.days.map(d => [d.date, d.fy, d.uv, d.nv, d.pv, d.mobile, d.desktop, d.peakOnline,
+    Object.values(d.systems || {}).reduce((s, n) => s + n, 0),
+    Object.entries(d.systems || {}).map(([k, n]) => `${DATA.systemNames[k] || k}: ${n}`).join('; '), d.updated]);
+  rows.push([]); rows.push(['รวม', '', CUR.S.uv, CUR.S.nv, CUR.S.pv, CUR.S.mobile, CUR.S.desktop, CUR.S.peak]);
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = '\uFEFF' + [[`รายงานสถิติการเข้าชม EN-MSU Smart Office — ${CUR.label} (${CUR.from} ถึง ${CUR.to})`], head].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = `สถิติการเข้าชม_${CUR.from}_${CUR.to}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('print').onclick = () => window.print();
+
+init();
+</script>
+</body>
+</html>
