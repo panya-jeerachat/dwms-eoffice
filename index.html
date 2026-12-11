@@ -1031,9 +1031,36 @@ function findSystem(url){
   }
   return best;
 }
+/* ที่อยู่ในแถบ URL (#/...) ตั้งจากลิงก์ปัจจุบันของระบบ เช่น https://eng.msu.ac.th/rms/ → #/rms
+   ไม่ใช้รหัสภายใน (id) ที่ตั้งไว้ตอนสร้างเมนู จึงเปลี่ยนตามทันทีเมื่อผู้ดูแลแก้ลิงก์
+   ลิงก์เก่าที่บันทึกไว้ (#/รหัสเดิม) ยังเปิดได้ และระบบจะเปลี่ยนแถบ URL เป็นชื่อใหม่ให้เอง */
+function slugOf(s){
+  let seg = '';
+  try{ const u = new URL(s.url);
+    if(!/script\.google\.com$/.test(u.hostname)) seg = (u.pathname.split('/').filter(Boolean).pop() || '').replace(/\.(html?|php|aspx?)$/i, ''); }catch(e){}
+  seg = seg.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const clash = seg && SYSTEMS.some(x => x !== s && !x.newTab && x.id !== s.id && slugCache(x) === seg);
+  return !seg || seg === 'home' || clash ? String(s.id) : seg;
+}
+function slugCache(x){ try{ return (new URL(x.url).pathname.split('/').filter(Boolean).pop() || '').toLowerCase().replace(/\.(html?|php|aspx?)$/i, '').replace(/[^a-z0-9_-]/g, ''); }catch(e){ return ''; } }
+/* อ่าน #/... → ระบบ (รองรับทั้งชื่อใหม่จากลิงก์ และรหัสเดิม) */
+function routeToId(hash){
+  const key = decodeURIComponent(String(hash || '').replace(/^#\/?/, '')).toLowerCase();
+  if(!key || key === 'home') return 'home';
+  const live = SYSTEMS.filter(x => !x.newTab);
+  const hit = live.find(x => slugOf(x) === key) || live.find(x => String(x.id).toLowerCase() === key);
+  return hit ? hit.id : 'home';
+}
+/* ลิงก์ #/... ที่ยังหาระบบไม่เจอตอนเปิดหน้า (เมนูในเครื่องยังเป็นชุดเก่า) → รอเมนูล่าสุดจากระบบแล้วเปิดให้ */
+let pendingRoute = null;
+const routeOf = id => { const s = SYSTEMS.find(x => x.id === id && !x.newTab); return s ? '#/' + slugOf(s) : '#/'; };
+
 const sameOrigin = (a,b)=>{ try{ return new URL(a,location.href).origin===new URL(b,location.href).origin }catch(e){ return false } };
 
+/* ทิ้งกรอบเดิมของระบบ (ใช้เมื่อลิงก์ระบบเปลี่ยน) */
+function dropFrame(id){ const f = frames[id]; if(f){ f.remove(); delete frames[id]; } }
 function frameFor(s, startUrl){
+  if(frames[s.id] && frames[s.id].dataset.base !== s.url) dropFrame(s.id);   // ลิงก์เปลี่ยน → สร้างกรอบใหม่ด้วยลิงก์ปัจจุบัน
   if(frames[s.id]) return frames[s.id];
   const f = document.createElement('iframe');
   f.className = 'view'; f.title = s.name; f.hidden = true;
@@ -1047,6 +1074,7 @@ function frameFor(s, startUrl){
     if(current===s.id){ doneLoading(); showUrl(s); }
   });
   f.src = startUrl || s.url;
+  f.dataset.base = s.url;                       // ลิงก์ของระบบตอนสร้างกรอบ (ใช้ตรวจว่าผู้ดูแลเปลี่ยนลิงก์หรือไม่)
   $('stage').insertBefore(f, $('notice'));
   frames[s.id] = f;
   return f;
@@ -1153,6 +1181,7 @@ function doneLoading(){
 }
 
 function go(id, push=true, startUrl){
+  if(push) pendingRoute = null;
   const s = SYSTEMS.find(x=>x.id===id && !x.newTab);
   if(!s) id='home';
   if(s && push && Visit) Visit.sys(s.id);                 // สถิติการเปิดระบบ
@@ -1179,7 +1208,10 @@ function go(id, push=true, startUrl){
   document.querySelectorAll('.nav-item[data-id]').forEach(b=>{
     b.dataset.id===id ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
   });
-  if(push){ const h = id==='home' ? '#/' : '#/'+id; if(location.hash!==h) history.pushState(null,'',h); }
+  const h = routeOf(id);
+  if(!(id === 'home' && pendingRoute && !push) && location.hash !== h && !(h === '#/' && !location.hash)){
+    if(push) history.pushState(null, '', h); else history.replaceState(null, '', h);   // แก้แถบ URL ที่ค้างค่าเดิม
+  }
   document.body.classList.remove('drawer');
 }
 
@@ -1217,7 +1249,7 @@ $('themeBtn').onclick = ()=>{
 function save(k,v){ try{ localStorage.setItem('eoffice-'+k,v) }catch(e){} }
 function load(k){ try{ return localStorage.getItem('eoffice-'+k) }catch(e){ return null } }
 
-window.addEventListener('popstate',()=>go(location.hash.replace(/^#\/?/,'')||'home', false));
+window.addEventListener('popstate',()=>go(routeToId(location.hash), false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.body.classList.remove('drawer'); });
 
 /* =========================================================
@@ -1780,7 +1812,10 @@ const Menu = (()=>{
     if(!next.length) return;
     const s = JSON.stringify(list);
     if(s === sig) return; sig = s;
+    const before = {}; SYSTEMS.forEach(x => before[x.id] = x.url + '|' + !!x.newTab);
     SYSTEMS.splice(0, SYSTEMS.length, ...next);
+    /* ระบบที่ลิงก์/การเปิดเปลี่ยน หรือถูกลบ → ทิ้งกรอบเดิม ไม่ให้แสดงหน้าเก่าค้างอยู่ */
+    const changed = Object.keys(frames).filter(id => { const x = next.find(y => y.id === id); return !x || before[id] !== x.url + '|' + !!x.newTab || frames[id].dataset.base !== x.url; });
     /* เมนูปักหมุด (ลงเวลาปฏิบัติราชการ) — ใช้ทั้งในเมนูและการ์ดลงเวลาบนหน้าหลัก */
     const pin = list.find(m => m.kind === 'pin');
     if(pin) Object.assign(FEATURED, { name: pin.name, sub: pin.short, desc: pin.desc || FEATURED.desc, url: pin.url,
@@ -1790,9 +1825,16 @@ const Menu = (()=>{
     if(list.some(m => m.kind)) EXTRA_LINKS.splice(0, EXTRA_LINKS.length, ...list.filter(m => m.kind === 'link').map(m => ({
       id: m.id, name: m.name, url: m.url, newTab: m.newTab !== false, icon: ICONS[m.icon] ? m.icon : 'globe',
       color: [okHex(m.color && m.color[0]) ? m.color[0] : '#FFFFFF', okHex(m.color && m.color[1]) ? m.color[1] : '#FFD9DE'] })));
-    if(!rebuild) return;
+    if(!rebuild){ changed.forEach(dropFrame); return; }
     build();
-    if(current !== 'home' && !SYSTEMS.some(x => x.id === current && !x.newTab)) go('home');
+    if(pendingRoute){ const pid = routeToId(pendingRoute); pendingRoute = null;
+      if(pid !== 'home' && current === 'home'){ changed.forEach(dropFrame); go(pid, false); return; }
+      if(current === 'home') history.replaceState(null, '', '#/'); }
+    const reopen = changed.includes(current);
+    changed.forEach(dropFrame);
+    if(current !== 'home' && !SYSTEMS.some(x => x.id === current && !x.newTab)) go('home', false);
+    else if(reopen) go(current, false);                                    // เปิดระบบที่กำลังดูใหม่ด้วยลิงก์ปัจจุบัน
+    else if(current !== 'home'){ const h = routeOf(current); if(location.hash !== h) history.replaceState(null, '', h); showUrl(SYSTEMS.find(x => x.id === current)); }
     else document.querySelectorAll('.nav-item[data-id]').forEach(b => {
       b.dataset.id === current ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     const cur = SYSTEMS.find(x => x.id === current);
@@ -1810,7 +1852,9 @@ const Menu = (()=>{
   if(load('mini')==='1') document.body.classList.add('mini');
   $('today').textContent = new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   build();
-  go(location.hash.replace(/^#\/?/,'')||'home', false);
+  const first = routeToId(location.hash);
+  if(first === 'home' && location.hash.replace(/^#\/?/, '')) pendingRoute = location.hash;
+  go(first, false);
   tick(); setInterval(()=>{ tick(); News.sync(); }, 1000);
   News.start();
   fitHome();
