@@ -314,12 +314,27 @@ iframe.view{border:0;width:100%;height:100%;background:#fff;overflow:hidden}
   background:rgba(255,255,255,.18);border-radius:99px;padding:.35em .9em;backdrop-filter:blur(6px)}
 .info-btn:hover{background:rgba(255,255,255,.3)}
 .slide.playing{cursor:default;background:#000}
+.news-player{position:absolute;inset:0;z-index:4;background:#000}
 .inline-player,.inline-player iframe,.inline-player video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
-.slide.playing .stop{position:absolute;top:max(8px,1.6cqw);right:max(8px,1.6cqw);z-index:3;width:36px;height:36px;border:0;border-radius:50%;
-  display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
-.slide.playing .stop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.inline-player video{object-fit:contain}
+.vbar{position:absolute;top:max(8px,1.6cqw);right:max(8px,1.6cqw);z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.news-player.drive .vbar{right:auto;left:max(8px,1.6cqw);justify-content:flex-start}  /* ไม่บังปุ่มเปิดหน้าต่างใหม่ของตัวเล่น Drive (มุมขวาบน) */
+.vbar .info,.vbar .ext{height:36px;border:0;border-radius:99px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;
+  background:rgba(0,0,0,.62);color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}
+.vbar .ext{background:linear-gradient(135deg,#2F6BFF,#1D4ED8)}
+.vbar .stop,.vbar .snd{height:36px;min-width:36px;border:0;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:rgba(0,0,0,.62);color:#fff;cursor:pointer;font:inherit;font-size:13px;font-weight:700}
+.vbar .snd{padding:0 12px 0 10px;background:linear-gradient(135deg,#E0243A,#F05A28);box-shadow:0 6px 18px rgba(224,36,58,.45);animation:sndpulse 2s ease-in-out infinite}
+.vbar .snd.on{padding:0;width:36px;background:rgba(0,0,0,.58);box-shadow:none;animation:none}
+.vbar .snd[hidden]{display:none}
+@keyframes sndpulse{50%{box-shadow:0 6px 18px rgba(224,36,58,.45),0 0 0 6px rgba(240,90,40,.25)}}
+.vbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vbar .round{font-size:12px;font-weight:700;color:#fff;background:rgba(124,77,255,.85);padding:6px 10px;border-radius:99px}
+.vbar .round[hidden]{display:none}
+.vbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:520px){.vbar .snd span{display:none}.vbar .snd{padding:0;width:36px}.vbar .info,.vbar .ext{padding:0 10px;font-size:12px}.vbar{gap:6px;flex-wrap:nowrap}.vbar .info,.vbar .ext,.vbar .stop,.vbar .snd{height:32px;min-width:32px}.vbar .snd{width:32px}.vbar .round{font-size:11px;padding:5px 8px}}
 .info-btn.floating{position:absolute;left:max(8px,1.6cqw);top:max(8px,1.6cqw);z-index:3;margin:0;background:rgba(0,0,0,.55)}
-.news:has(.slide.playing) .news-dots,.news:has(.slide.playing) .news-nav{opacity:0;pointer-events:none}
+.news.playing .news-dots,.news.playing .news-nav{opacity:0;pointer-events:none}
 .slide.media:hover .play{transform:scale(1.07)}
 .slide.media .cap{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:9cqw 4.5cqw max(22px,5.4cqw);color:#fff;
   background:linear-gradient(transparent,rgba(15,4,8,.82));display:flex;flex-direction:column;gap:.3em}
@@ -1309,6 +1324,9 @@ function startVisitStats(){
 const NEWS_API = "https://script.google.com/macros/s/AKfycbw3rvUK2QZAFQgFHyRzPkmQ9Z88lFugDFM-V32Tco7KM_T9hZ_BGT8-6mktL3LY2NueBA/exec";
 const NEWS_SECONDS = 7;        // เวลาที่แสดงแต่ละข่าว (วินาที)
 const NEWS_REFRESH_MIN = 5;    // ดึงข่าวใหม่ทุกกี่นาที
+const VIDEO_AUTOPLAY = true;    // ข่าววิดีโอเล่นเองเมื่อถึงคิว (เริ่มแบบปิดเสียงตามข้อกำหนดของเบราว์เซอร์ แตะเพื่อเปิดเสียงได้)
+const VIDEO_MAX_ROUNDS = 5;     // เล่นอัตโนมัติซ้ำได้ไม่เกินกี่รอบต่อการเปิดหน้าเว็บ 1 ครั้ง (ครบแล้วแสดงภาพปก กดเล่นเองได้)
+const VIDEO_FALLBACK_SEC = 120; // ตัวเล่นที่รู้ไม่ได้ว่าวิดีโอจบเมื่อไร (ตัวเล่น Google Drive) จะเลื่อนไปข่าวถัดไปเมื่อครบเวลานี้
 
 /* =========================================================
    ★ สโลแกนข้างหัวข้อ "ระบบงานทั้งหมด" ★
@@ -1551,7 +1569,7 @@ const News = (()=>{
   function render(list){
     const s = JSON.stringify(list);
     if(s === sig) return;
-    sig = s; items = list; playingEl = null;
+    sig = s; if(ctl) stopInline(); items = list;
     if(!items.length){ track.replaceChildren(brand); }
     else { track.innerHTML = items.map((n,k)=>slide(n,k,items.length)).join(''); }
     const many = items.length > 1;
@@ -1576,8 +1594,9 @@ const News = (()=>{
   function show(k, anim = true){
     const len = Math.max(items.length, 1);
     const next = (k + len) % len;
-    if(next !== idx) stopInline();
+    const prev = idx;
     idx = next;
+    if(next !== prev) stopInline();
     warm(items[idx]);
     track.classList.toggle('drag', !anim);
     track.style.transform = `translateX(${-idx*100}%)`;
@@ -1585,6 +1604,7 @@ const News = (()=>{
     [...dots.children].forEach((d,j)=>d.setAttribute('aria-current', j === idx));
     document.querySelectorAll('#heads button[data-k]').forEach((b,j)=>b.setAttribute('aria-current', j === idx));
     if(!anim) requestAnimationFrame(()=>track.classList.remove('drag'));
+    autoMaybe();
   }
 
   const fileIcon = name => {
@@ -1600,14 +1620,13 @@ const News = (()=>{
   /* ---------- เล่นวิดีโอ ----------
      YouTube : ฝังผ่าน youtube-nocookie (เล่นจาก CDN ของ YouTube เร็วที่สุด)
      ไฟล์ MP4 : เล่นด้วยตัวเล่นของเบราว์เซอร์โดยตรง ถ้าเล่นไม่ได้จะสลับไปใช้ตัวเล่นของ Google Drive */
-  const ytEmbed = m => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(m.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1${m.start ? '&start=' + (+m.start) : ''}`;
+  const ytEmbed = (m, mute) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(m.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1${mute ? '&mute=1' : ''}${m.start ? '&start=' + (+m.start) : ''}`;
   const driveStream = id => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
   function player(n){
     const m = n.media;
-    if(m.kind === 'youtube') return `<iframe title="${esc(n.title)}" src="${esc(ytEmbed(m))}"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    if(m.kind === 'youtube') return `<div class="yt-host"></div>`;
     const poster = n.img ? src(n, 1920) : '';
-    return `<video controls autoplay playsinline preload="auto" data-drive="${esc(m.id)}" ${poster ? `poster="${esc(poster)}"` : ''}
+    return `<video controls autoplay muted playsinline webkit-playsinline preload="auto" data-drive="${esc(m.id)}" ${poster ? `poster="${esc(poster)}"` : ''}
         src="${esc(driveStream(m.id))}"></video>`;
   }
   /* ตัวเล่นของเบราว์เซอร์เปิดไฟล์ไม่ได้ (เช่น ต้องเข้าสู่ระบบ หรือรหัสวิดีโอไม่รองรับ) → ใช้ตัวเล่น Google Drive */
@@ -1616,38 +1635,198 @@ const News = (()=>{
     if(v.tagName !== 'VIDEO' || !v.dataset.drive || v.dataset.fb) return;
     v.dataset.fb = '1';
     v.outerHTML = `<iframe src="${esc(drivePrev(v.dataset.drive))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    if(ctl && ctl.video === v){ ctl.video = null; noEndDetect(); }
   }, true);
+
+  /* YouTube IFrame API: ใช้รู้ว่าวิดีโอจบเมื่อไร เพื่อเลื่อนไปข่าวถัดไป/เล่นซ้ำ (โหลดเมื่อมีข่าว YouTube เท่านั้น) */
+  let ytApi = null;
+  function loadYT(){
+    if(window.YT && YT.Player) return Promise.resolve(YT);
+    if(ytApi) return ytApi;
+    ytApi = new Promise((res, rej)=>{
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = ()=>{ if(prev) try{ prev(); }catch(e){} res(YT); };
+      const sc = document.createElement('script');
+      sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+      sc.onerror = ()=>{ ytApi = null; rej(new Error('yt')); };
+      document.head.appendChild(sc);
+      setTimeout(()=>rej(new Error('timeout')), 8000);
+    });
+    return ytApi;
+  }
 
   /* เตรียมการเชื่อมต่อล่วงหน้าเมื่อข่าววิดีโอขึ้นมา กดเล่นแล้วจึงเริ่มได้เร็วขึ้น */
   const warmed = {};
   function warm(n){
     if(!n || n.type !== 'video' || !n.media) return;
     const hosts = n.media.kind === 'youtube'
-      ? ['https://www.youtube-nocookie.com', 'https://www.google.com', 'https://i.ytimg.com', 'https://googleads.g.doubleclick.net', 'https://static.doubleclick.net']
+      ? ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://www.google.com', 'https://i.ytimg.com']
       : ['https://drive.google.com', 'https://drive.usercontent.google.com'];
     hosts.forEach(h=>{
       if(warmed[h]) return; warmed[h] = 1;
       const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.appendChild(l);
     });
+    if(n.media.kind === 'youtube' && VIDEO_AUTOPLAY) loadYT().catch(()=>{});
   }
 
-  /* เล่นในสไลด์ทันที (ไม่ต้องเปิดหน้าต่าง) */
-  let playingEl = null;
-  function playInline(k){
+  /* ---------- เล่นในสไลด์ (กดเล่นเอง หรือเล่นอัตโนมัติเมื่อถึงคิว) ----------
+     - เล่นอัตโนมัติ: เริ่มแบบปิดเสียง (เบราว์เซอร์ไม่อนุญาตให้เล่นพร้อมเสียงเอง) แตะปุ่มลำโพงเพื่อเปิดเสียง
+     - จบแล้ว: มีหลายข่าว → เลื่อนไปข่าวถัดไป / มีข่าวเดียว → เล่นซ้ำจนครบ VIDEO_MAX_ROUNDS รอบ แล้วหยุดที่ภาพปก
+     - กด ✕ = หยุด และไม่เล่นอัตโนมัติเรื่องนั้นอีกจนกว่าจะเปิดหน้าใหม่ */
+  let playingEl = null, ctl = null, wantSound = false;
+  const rounds = {}, userStopped = {};
+  const canAuto = n => VIDEO_AUTOPLAY && n && n.type === 'video' && n.media && !userStopped[n.id] && (rounds[n.id] || 0) < VIDEO_MAX_ROUNDS;
+  function autoMaybe(){
+    if(playingEl || current !== 'home' || document.hidden || dlg.open || x0 !== null) return;
+    const n = items[idx];
+    if(canAuto(n)) playInline(idx, true);
+  }
+  const ICON_MUTED = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  const ICON_SOUND = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  function paintBar(){
+    if(!ctl) return;
+    const b = ctl.layer.querySelector('.snd'), r = ctl.layer.querySelector('.round');
+    const muted = isMuted();
+    if(b){ b.innerHTML = muted ? ICON_MUTED + '<span>แตะเพื่อเปิดเสียง</span>' : ICON_SOUND; b.classList.toggle('on', !muted);
+           b.setAttribute('aria-label', muted ? 'เปิดเสียง' : 'ปิดเสียง'); b.title = muted ? 'เปิดเสียง' : 'ปิดเสียง'; }
+    if(r){ const one = items.length === 1 && ctl.auto;
+           r.hidden = !one || ctl.noEnd; r.textContent = `เล่นวน รอบที่ ${Math.min((rounds[ctl.n.id] || 0) + 1, VIDEO_MAX_ROUNDS)}/${VIDEO_MAX_ROUNDS}`; }
+  }
+  function isMuted(){
+    if(!ctl) return true;
+    if(ctl.video) return ctl.video.muted;
+    if(ctl.yt && ctl.yt.isMuted) try{ return ctl.yt.isMuted(); }catch(e){}
+    return ctl.muted;
+  }
+  function toggleSound(){
+    if(!ctl) return;
+    const turnOn = isMuted();
+    wantSound = turnOn; ctl.muted = !turnOn;
+    if(ctl.video){ ctl.video.muted = !turnOn; if(turnOn && ctl.video.volume === 0) ctl.video.volume = 1; ctl.video.play().catch(()=>{}); }
+    else if(ctl.yt && ctl.yt.unMute) try{ turnOn ? (ctl.yt.unMute(), ctl.yt.setVolume(100)) : ctl.yt.mute(); }catch(e){}
+    paintBar();
+  }
+  /* รู้ไม่ได้ว่าวิดีโอจบเมื่อไร (ตัวเล่น Drive / YouTube แบบสำรอง) → มีหลายข่าวให้เลื่อนต่อเมื่อครบเวลา */
+  function noEndDetect(){
+    if(!ctl) return;
+    clearTimeout(ctl.timer);
+    const c = ctl;
+    c.noEnd = true;
+    if(items.length > 1) c.timer = setTimeout(()=>{ if(ctl === c) ended(); }, VIDEO_FALLBACK_SEC * 1000);
+    const b = c.layer.querySelector('.snd'); if(b) b.hidden = true;   // ตัวเล่นนี้ปรับเสียงจากปุ่มของตัวเล่นเอง
+    if(c.n.media.kind !== 'youtube') c.layer.classList.add('drive');
+    paintBar();
+  }
+  function ended(){
+    if(!ctl) return;
+    const n = ctl.n, auto = ctl.auto;
+    vstat(n, 'done');
+    rounds[n.id] = (rounds[n.id] || 0) + 1;
+    if(items.length > 1){ stopInline(); show(idx + 1); return; }
+    if(auto && rounds[n.id] < VIDEO_MAX_ROUNDS){            // ข่าวเดียว: เล่นซ้ำ
+      if(ctl.video){ ctl.video.currentTime = 0; ctl.video.play().catch(()=>{}); }
+      else if(ctl.yt && ctl.yt.seekTo) try{ ctl.yt.seekTo(0, true); ctl.yt.playVideo(); }catch(e){}
+      paintBar(); return;
+    }
+    stopInline();
+  }
+  function mountYT(c){
+    const host = c.layer.querySelector('.yt-host'), m = c.n.media;
+    const plain = ()=>{                                       // โหลด API ไม่ได้ → ฝังแบบธรรมดา
+      if(ctl !== c || !host.isConnected) return;
+      host.outerHTML = `<iframe title="${esc(c.n.title)}" src="${esc(ytEmbed(m, c.muted))}"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+      noEndDetect();
+    };
+    loadYT().then(Y=>{
+      if(ctl !== c || !host.isConnected) return;
+      c.yt = new Y.Player(host, {
+        host: 'https://www.youtube-nocookie.com', videoId: m.id, width: '100%', height: '100%',
+        playerVars: { autoplay: 1, mute: c.muted ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, start: +m.start || 0 },
+        events: {
+          onReady: ev=>{ if(ctl !== c) return; try{ c.muted ? ev.target.mute() : ev.target.unMute(); ev.target.playVideo(); }catch(e){} paintBar(); },
+          onStateChange: ev=>{ if(ctl !== c) return; if(ev.data === 0) ended(); else paintBar(); },
+          onError: ()=>{ if(ctl === c) noEndDetect(); }
+        }
+      });
+      const f = c.yt.getIframe && c.yt.getIframe();
+      if(f) f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    }).catch(plain);
+  }
+  /* ตัวเล่นวางเป็นชั้นบนสุดของกรอบข่าว (ไม่อยู่ในแถบสไลด์ที่เลื่อนด้วย transform)
+     เพราะ Safari บน iPhone/iPad แสดงวิดีโอเป็นจอดำ (มีแต่เสียง) เมื่อวิดีโออยู่ใต้ชั้นที่มี transform/will-change หรือมี backdrop-filter ทับ */
+  function playInline(k, auto){
     const n = items[k], el = track.children[k];
     if(!n || !el || !n.media || playingEl === el) return;
-    stopInline(); hit(n);
-    el._cover = el.innerHTML;
+    stopInline();
+    if(auto) vstat(n, 'auto'); else { hit(n); vstat(n, 'play'); delete userStopped[n.id]; }
+    const layer = document.createElement('div');
+    layer.className = 'news-player';
+    const info = n.body || n.link || (n.files || []).length;
+    layer.innerHTML = `<div class="inline-player">${player(n)}</div>
+      <div class="vbar">
+        ${info ? `<button class="info" type="button" data-info>รายละเอียด ›</button>` : ''}
+        ${n.media.kind !== 'youtube' ? `<a class="ext" href="${esc(driveView(n.media.id))}" target="_blank" rel="noopener" title="เปิดดูใน Google Drive (กรณีเล่นในหน้านี้ไม่ได้)">เปิดใน Drive ↗</a>` : ''}
+        <span class="round" hidden></span>
+        <button class="snd" type="button"></button>
+        <button class="stop" type="button" aria-label="หยุดและปิดวิดีโอ" title="หยุดและปิดวิดีโอ"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    box.appendChild(layer);
+    box.classList.add('playing');
     el.classList.add('playing');
-    el.innerHTML = `<div class="inline-player">${player(n)}</div>
-      <button class="stop" type="button" aria-label="ปิดวิดีโอ" title="ปิดวิดีโอ"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      ${n.body || n.link || (n.files || []).length ? `<button class="info-btn floating" type="button" data-info>รายละเอียด ›</button>` : ''}`;
-    playingEl = el; sync();
+    playingEl = el;
+    /* กดเล่นเอง = มีเสียง, เล่นอัตโนมัติ = ปิดเสียง (เว้นแต่เคยแตะเปิดเสียงไว้แล้ว) */
+    ctl = { el, layer, n, k, auto: !!auto, muted: auto ? !wantSound : false, video: layer.querySelector('video'), yt: null, timer: 0 };
+    const c = ctl;
+    if(c.video){
+      c.video.muted = c.muted;
+      c.video.addEventListener('ended', ()=>{ if(ctl === c) ended(); });
+      c.video.addEventListener('volumechange', paintBar);
+      c.video.play().catch(err=>{
+        if(ctl !== c || !c.video) return;
+        if(err && err.name === 'NotAllowedError' && !c.video.muted){ c.video.muted = c.muted = true; c.video.play().catch(()=>{}); paintBar(); }
+      });
+    } else mountYT(c);
+    paintBar(); sync();
   }
-  function stopInline(){
+  function stopInline(byUser){
     if(!playingEl) return;
-    playingEl.innerHTML = playingEl._cover; playingEl.classList.remove('playing');
-    playingEl = null; sync();
+    if(ctl){
+      clearTimeout(ctl.timer); if(byUser) userStopped[ctl.n.id] = 1;
+      if(ctl.yt && ctl.yt.destroy) try{ ctl.yt.destroy(); }catch(e){}
+      if(ctl.video) try{ ctl.video.pause(); ctl.video.removeAttribute('src'); ctl.video.load(); }catch(e){}
+      ctl.layer.remove();
+    }
+    playingEl.classList.remove('playing');
+    box.classList.remove('playing');
+    playingEl = null; ctl = null; sync();
+  }
+  box.addEventListener('click', e=>{
+    if(!ctl || !e.target.closest('.news-player')) return;
+    if(e.target.closest('.stop')) return stopInline(true);
+    if(e.target.closest('.snd')) return toggleSound();
+    if(e.target.closest('[data-info]')) return open(ctl.k);
+  });
+  /* สลับแท็บ/ย่อหน้าต่าง → หยุดชั่วคราว กลับมาแล้วเล่นต่อ */
+  document.addEventListener('visibilitychange', ()=>{
+    if(!ctl) return;
+    const hide = document.hidden;
+    try{
+      if(ctl.video) hide ? ctl.video.pause() : ctl.video.play().catch(()=>{});
+      else if(ctl.yt && ctl.yt.pauseVideo) hide ? ctl.yt.pauseVideo() : ctl.yt.playVideo();
+    }catch(e){}
+  });
+
+  /* สถิติวิดีโอ: เล่นอัตโนมัติ / กดเล่นเอง / ดูจนจบ (ไม่เกิน 1 ครั้งต่อเครื่องต่อข่าวต่อวัน ไม่เก็บข้อมูลส่วนตัว) */
+  function vstat(n, ev){
+    if(!NEWS_API || !n || !n.id) return;
+    const day = new Date().toISOString().slice(0,10), key = n.id + '|' + ev;
+    let seen = {};
+    try{ seen = JSON.parse(load('vseen') || '{}'); }catch(e){}
+    if(seen[key] === day) return;
+    seen[key] = day;
+    Object.keys(seen).forEach(k=>{ if(seen[k] !== day) delete seen[k]; });
+    save('vseen', JSON.stringify(seen));
+    fetch(NEWS_API + '?action=vstat&ev=' + ev + '&id=' + encodeURIComponent(n.id), { mode:'no-cors', keepalive:true }).catch(()=>{});
   }
 
   /* นับยอดเปิดอ่านเพื่อทำสถิติ (ไม่เกิน 1 ครั้งต่อเครื่องต่อข่าวต่อวัน ไม่เก็บข้อมูลส่วนตัว) */
@@ -1724,13 +1903,11 @@ const News = (()=>{
     if(moved) return;
     const el = e.target.closest('.slide[data-k]'); if(!el) return;
     const k = +el.dataset.k, n = items[k];
-    if(e.target.closest('.stop')) return stopInline();
     if(e.target.closest('[data-info]')) return open(k);
-    if(e.target.closest('.inline-player')) return;
-    if(n && n.type === 'video' && n.media) playInline(k); else open(k);
+    if(n && n.type === 'video' && n.media) playInline(k, false); else open(k);
   });
   /* ระหว่างเล่นวิดีโอ ไม่ให้การลากบนตัวเล่นกลายเป็นการเลื่อนสไลด์ */
-  track.addEventListener('pointerdown', e=>{ if(e.target.closest('.inline-player,.stop,.info-btn')) x0 = null; });
+  track.addEventListener('pointerdown', e=>{ if(e.target.closest('.info-btn')) x0 = null; });
 
   $('newsPrev').onclick = ()=>show(idx-1);
   $('newsNext').onclick = ()=>show(idx+1);
@@ -1740,8 +1917,8 @@ const News = (()=>{
     if(e.target !== box) return;
     if(e.key === 'ArrowRight'){ show(idx+1); e.preventDefault(); }
     if(e.key === 'ArrowLeft'){ show(idx-1); e.preventDefault(); }
-    if(e.key === 'Enter' && items.length){ const n = items[idx]; n.type === 'video' && n.media ? playInline(idx) : open(idx); e.preventDefault(); }
-    if(e.key === 'Escape' && playingEl){ stopInline(); e.preventDefault(); }
+    if(e.key === 'Enter' && items.length){ const n = items[idx]; n.type === 'video' && n.media ? playInline(idx, false) : open(idx); e.preventDefault(); }
+    if(e.key === 'Escape' && playingEl){ stopInline(true); e.preventDefault(); }
   });
   box.addEventListener('mouseenter', ()=>{ hover = true; sync(); });
   box.addEventListener('mouseleave', ()=>{ hover = false; sync(); });
@@ -1774,7 +1951,7 @@ const News = (()=>{
     fetchNews();
     setInterval(fetchNews, NEWS_REFRESH_MIN * 60000);
   }
-  return { start, sync };
+  return { start, sync: ()=>{ sync(); autoMaybe(); } };
 })();
 
 /* =========================================================

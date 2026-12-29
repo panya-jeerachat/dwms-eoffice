@@ -936,7 +936,7 @@ dialog.ed::backdrop{background:rgba(25,4,10,.65)}
           <div id="vUpBox" hidden>
             <label class="drop" id="vDrop"><svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
               <b id="vLbl">เลือกไฟล์วิดีโอ หรือลากมาวางที่นี่</b>
-              <small>แนะนำ MP4 (H.264) ไม่เกิน 25 MB (ประมาณ 1–2 นาทีที่ 720p) · ระบบปรับให้เริ่มเล่นได้ทันทีอัตโนมัติ · ยาวกว่านี้ใช้ YouTube</small>
+              <small>แนะนำ MP4 (H.264) ไม่เกิน 25 MB (ประมาณ 1–2 นาทีที่ 720p) · ระบบปรับให้เริ่มเล่นได้ทันทีอัตโนมัติ · ยาวกว่านี้ หรือต้องการให้ดูบนมือถือได้ทุกรุ่น แนะนำ YouTube</small>
               <input type="file" id="vFile" accept="video/mp4,video/webm,video/quicktime" hidden>
             </label>
             <div class="imginfo" id="vInfo" hidden></div>
@@ -2047,6 +2047,15 @@ function pick(file){
   im.src = URL.createObjectURL(file);
 }
 
+/* หา fourcc ของรหัสวิดีโอในกล่อง stsd: avc1/avc3 = H.264, hvc1/hev1 = HEVC */
+function mp4Codec(buf){
+  const u = new Uint8Array(buf), n = u.length - 4;
+  for(let i = 0; i < n; i++){
+    if(u[i] === 0x61 && u[i+1] === 0x76 && u[i+2] === 0x63 && (u[i+3] === 0x31 || u[i+3] === 0x33)) return 'h264';
+    if(u[i] === 0x68 && ((u[i+1] === 0x76 && u[i+2] === 0x63 && u[i+3] === 0x31) || (u[i+1] === 0x65 && u[i+2] === 0x76 && u[i+3] === 0x31))) return 'hevc';
+  }
+  return '';
+}
 function pickVideo(file){
   const mime = mimeOf(file);
   if(!/^video\/(mp4|webm|quicktime)$/.test(mime)) return toast('รองรับไฟล์วิดีโอ MP4, WebM หรือ MOV', true);
@@ -2061,6 +2070,10 @@ function pickVideo(file){
   /* ปรับไฟล์ MP4/MOV ให้เริ่มเล่นได้ทันที (ย้ายดัชนีวิดีโอไปไว้ต้นไฟล์) */
   if(mime !== 'video/webm') file.arrayBuffer().then(buf => {
     if(vFile !== file) return;
+    /* ตรวจรหัสวิดีโอ: HEVC (H.265 — ค่าเริ่มต้นของกล้อง iPhone) ทำให้บางเครื่องเห็นจอดำแต่มีเสียง */
+    const codec = mp4Codec(buf);
+    if(codec === 'hevc') $('vInfo').insertAdjacentHTML('beforeend',
+      '<span class="badge warn">วิดีโอนี้เข้ารหัสแบบ HEVC (H.265) มักเป็นไฟล์จาก iPhone — บางเครื่องจะเห็นจอดำมีแต่เสียง แนะนำแปลงเป็น MP4 (H.264) ก่อน หรืออัปโหลดขึ้น YouTube แล้วใช้ลิงก์</span>');
     let r = null; try{ r = mp4FastStart(buf); }catch(e){}
     if(r && r.parts){ vFile = new File(r.parts, file.name, { type: mime }); $('fsBadge').outerHTML = '<span class="badge ok">⚡ ปรับให้เริ่มเล่นได้ทันทีแล้ว</span>'; }
     else if(r && r.already) $('fsBadge').outerHTML = '<span class="badge ok">⚡ พร้อมเล่นทันที</span>';
