@@ -317,6 +317,13 @@ iframe.view{border:0;width:100%;height:100%;background:#fff;overflow:hidden}
 .news-player{position:absolute;inset:0;z-index:4;background:#000}
 .inline-player,.inline-player iframe,.inline-player video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .inline-player video{object-fit:contain}
+.vload{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;
+  background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.35),rgba(0,0,0,.6))}
+.vload[hidden]{display:none}
+.vload .ring{width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:#F05A28;border-right-color:#E0243A;animation:vspin .9s linear infinite}
+.vload b{font-size:15px}.vload small{font-size:22px;font-weight:800}
+@keyframes vspin{to{transform:rotate(360deg)}}
+.vbar .ext[hidden]{display:none}
 .vbar{position:absolute;top:max(8px,1.6cqw);right:max(8px,1.6cqw);z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .news-player.drive .vbar{right:auto;left:max(8px,1.6cqw);justify-content:flex-start}  /* ไม่บังปุ่มเปิดหน้าต่างใหม่ของตัวเล่น Drive (มุมขวาบน) */
 .vbar .info,.vbar .ext{height:36px;border:0;border-radius:99px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;
@@ -1576,6 +1583,7 @@ const News = (()=>{
     $('newsPrev').hidden = $('newsNext').hidden = !many;
     dots.innerHTML = many ? items.map((n,k)=>`<button type="button" data-k="${k}" aria-label="ข่าวที่ ${k+1}"><span></span></button>`).join('') : '';
     show(Math.min(idx, Math.max(items.length-1, 0)), false);
+    prefetchVideos();
     renderHeads();
   }
 
@@ -1621,22 +1629,81 @@ const News = (()=>{
      YouTube : ฝังผ่าน youtube-nocookie (เล่นจาก CDN ของ YouTube เร็วที่สุด)
      ไฟล์ MP4 : เล่นด้วยตัวเล่นของเบราว์เซอร์โดยตรง ถ้าเล่นไม่ได้จะสลับไปใช้ตัวเล่นของ Google Drive */
   const ytEmbed = (m, mute) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(m.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1${mute ? '&mute=1' : ''}${m.start ? '&start=' + (+m.start) : ''}`;
-  const driveStream = id => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
   function player(n){
     const m = n.media;
     if(m.kind === 'youtube') return `<div class="yt-host"></div>`;
     const poster = n.img ? src(n, 1920) : '';
-    return `<video controls autoplay muted playsinline webkit-playsinline preload="auto" data-drive="${esc(m.id)}" ${poster ? `poster="${esc(poster)}"` : ''}
-        src="${esc(driveStream(m.id))}"></video>`;
+    return `<video controls muted playsinline webkit-playsinline preload="auto" ${poster ? `poster="${esc(poster)}"` : ''}></video>
+      <div class="vload" hidden><span class="ring"></span><b>กำลังเตรียมวิดีโอ</b><small>0%</small></div>`;
   }
-  /* ตัวเล่นของเบราว์เซอร์เปิดไฟล์ไม่ได้ (เช่น ต้องเข้าสู่ระบบ หรือรหัสวิดีโอไม่รองรับ) → ใช้ตัวเล่น Google Drive */
-  document.addEventListener('error', e=>{
-    const v = e.target;
-    if(v.tagName !== 'VIDEO' || !v.dataset.drive || v.dataset.fb) return;
-    v.dataset.fb = '1';
-    v.outerHTML = `<iframe src="${esc(drivePrev(v.dataset.drive))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-    if(ctl && ctl.video === v){ ctl.video = null; noEndDetect(); }
-  }, true);
+
+  /* ---------- ไฟล์วิดีโอที่อัปโหลดไว้ใน Google Drive ----------
+     ไม่ใช้ลิงก์ Drive โดยตรง เพราะ (1) โดเมน msu.ac.th อาจไม่อนุญาตให้แชร์ไฟล์แบบสาธารณะ ผู้ชมที่ไม่ได้ล็อกอินจะเปิดไม่ได้
+     และ (2) ตัวเล่นของ Drive ไม่เล่นอัตโนมัติ และบน iPhone อาจเป็นจอดำ
+     → ดึงไฟล์ผ่านระบบหลังบ้านทีละช่วง (action=vchunk) ประกอบเป็นไฟล์ในเครื่อง แล้วเล่นด้วยตัวเล่นของเบราว์เซอร์
+     → เก็บไว้ใน Cache Storage ของเครื่อง เปิดหน้าครั้งต่อไปเล่นได้ทันที (ลบออกเองเมื่อข่าวนั้นไม่อยู่บนหน้าแรกแล้ว) */
+  const VCACHE = 'eoffice-video-v1';
+  const vcKey = id => new URL('__video/' + encodeURIComponent(id), location.href).href;
+  const vids = {};
+  const b64bytes = str => { const bin = atob(str), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function videoFile(id, onPct){
+    const o = vids[id] || (vids[id] = { pct: 0, url: '', subs: new Set(), p: null });
+    if(onPct){ o.subs.add(onPct); onPct(o.pct); }
+    if(o.url) return Promise.resolve(o.url);
+    if(!o.p) o.p = loadVideoFile(id, o).then(u => (o.url = u), e => { o.p = null; throw e; });
+    return o.p;
+  }
+  async function loadVideoFile(id, o){
+    const set = p => { o.pct = p; o.subs.forEach(f => { try{ f(p); }catch(e){} }); };
+    let cache = null;
+    try{
+      cache = await caches.open(VCACHE);
+      const hit = await cache.match(vcKey(id));
+      if(hit){ const bl = await hit.blob(); if(bl.size > 1000){ set(100); return URL.createObjectURL(bl); } }
+    }catch(e){ cache = null; }
+    if(!NEWS_API) throw new Error('no api');
+    const get = async i => {
+      let last;
+      for(let t = 0; t < 3; t++){
+        try{
+          const r = await fetch(NEWS_API + '?action=vchunk&id=' + encodeURIComponent(id) + '&i=' + i, { cache:'no-store' });
+          const j = await r.json();
+          if(j.ok && j.data) return j;
+          last = new Error(j.error || 'โหลดวิดีโอไม่สำเร็จ');
+          if(/ไม่พบ|ไม่ถูกต้อง|เกิน/.test(j.error || '')) break;   // ข้อผิดพลาดถาวร ไม่ต้องลองซ้ำ
+        }catch(e){ last = e; }
+        await wait(700 * (t + 1));
+      }
+      throw last;
+    };
+    const first = await get(0);
+    const parts = new Array(first.count);
+    parts[0] = b64bytes(first.data);
+    let done = 1, next = 1;
+    set(Math.round(done / first.count * 100));
+    const worker = async () => { while(next < first.count){ const i = next++; parts[i] = b64bytes((await get(i)).data); done++; set(Math.round(done / first.count * 100)); } };
+    await Promise.all([worker(), worker(), worker()]);
+    const type = first.mime === 'video/webm' ? 'video/webm' : 'video/mp4';
+    const blob = new Blob(parts, { type });
+    if(blob.size !== first.size) throw new Error('ไฟล์ไม่ครบ');
+    try{ if(cache) await cache.put(vcKey(id), new Response(blob, { headers: { 'Content-Type': type } })); }catch(e){}
+    return URL.createObjectURL(blob);
+  }
+  /* เตรียมไฟล์วิดีโอของข่าวบนหน้าแรกไว้ล่วงหน้า (ทีละเรื่อง) และลบไฟล์ของข่าวที่ไม่อยู่แล้วออกจากเครื่อง */
+  let prefetchT = 0;
+  function prefetchVideos(){
+    clearTimeout(prefetchT);
+    prefetchT = setTimeout(async () => {
+      const ids = items.filter(n => n.type === 'video' && n.media && n.media.kind === 'drive').map(n => n.media.id);
+      try{
+        const cache = await caches.open(VCACHE), keep = new Set(ids.map(vcKey));
+        (await cache.keys()).forEach(rq => { if(!keep.has(rq.url)) cache.delete(rq); });
+      }catch(e){}
+      if(!VIDEO_AUTOPLAY || (navigator.connection && navigator.connection.saveData)) return;
+      for(const id of ids){ try{ await videoFile(id); }catch(e){} }
+    }, 1500);
+  }
 
   /* YouTube IFrame API: ใช้รู้ว่าวิดีโอจบเมื่อไร เพื่อเลื่อนไปข่าวถัดไป/เล่นซ้ำ (โหลดเมื่อมีข่าว YouTube เท่านั้น) */
   let ytApi = null;
@@ -1661,12 +1728,13 @@ const News = (()=>{
     if(!n || n.type !== 'video' || !n.media) return;
     const hosts = n.media.kind === 'youtube'
       ? ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://www.google.com', 'https://i.ytimg.com']
-      : ['https://drive.google.com', 'https://drive.usercontent.google.com'];
+      : ['https://script.google.com', 'https://script.googleusercontent.com'];
     hosts.forEach(h=>{
       if(warmed[h]) return; warmed[h] = 1;
       const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.appendChild(l);
     });
     if(n.media.kind === 'youtube' && VIDEO_AUTOPLAY) loadYT().catch(()=>{});
+    if(n.media.kind === 'drive') videoFile(n.media.id).catch(()=>{});
   }
 
   /* ---------- เล่นในสไลด์ (กดเล่นเอง หรือเล่นอัตโนมัติเมื่อถึงคิว) ----------
@@ -1745,7 +1813,7 @@ const News = (()=>{
         playerVars: { autoplay: 1, mute: c.muted ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, start: +m.start || 0 },
         events: {
           onReady: ev=>{ if(ctl !== c) return; try{ c.muted ? ev.target.mute() : ev.target.unMute(); ev.target.playVideo(); }catch(e){} paintBar(); },
-          onStateChange: ev=>{ if(ctl !== c) return; if(ev.data === 0) ended(); else paintBar(); },
+          onStateChange: ev=>{ if(ctl !== c) return; if(ev.data === 1) started(c); if(ev.data === 0) ended(); else paintBar(); },
           onError: ()=>{ if(ctl === c) noEndDetect(); }
         }
       });
@@ -1755,18 +1823,51 @@ const News = (()=>{
   }
   /* ตัวเล่นวางเป็นชั้นบนสุดของกรอบข่าว (ไม่อยู่ในแถบสไลด์ที่เลื่อนด้วย transform)
      เพราะ Safari บน iPhone/iPad แสดงวิดีโอเป็นจอดำ (มีแต่เสียง) เมื่อวิดีโออยู่ใต้ชั้นที่มี transform/will-change หรือมี backdrop-filter ทับ */
+  /* เล่นไฟล์วิดีโอ: รอไฟล์พร้อม (แสดงเปอร์เซ็นต์) → เล่นด้วยตัวเล่นของเบราว์เซอร์ */
+  function mountFile(c){
+    const v = c.video, box2 = c.layer.querySelector('.vload'), id = c.n.media.id;
+    v.muted = c.muted;
+    v.addEventListener('ended', ()=>{ if(ctl === c) ended(); });
+    v.addEventListener('volumechange', paintBar);
+    v.addEventListener('playing', ()=>started(c));
+    v.addEventListener('error', ()=>{ if(ctl === c && v.getAttribute('src')) giveUp(c); });
+    const go = url => {
+      if(ctl !== c) return;
+      box2.hidden = true;
+      v.src = url;
+      v.play().catch(err=>{
+        if(ctl !== c) return;
+        if(err && err.name === 'NotAllowedError' && !v.muted){ v.muted = c.muted = true; v.play().catch(()=>{}); paintBar(); }
+      });
+    };
+    const o = vids[id];
+    if(o && o.url) return go(o.url);
+    box2.hidden = false;
+    videoFile(id, p => { if(ctl === c) box2.querySelector('small').textContent = p + '%'; })
+      .then(go, () => { if(ctl === c) giveUp(c); });
+  }
+  /* เตรียมไฟล์ไม่ได้: เล่นอัตโนมัติ → ข้ามไป (แสดงภาพปก กดเล่นเองได้) / กดเล่นเอง → ใช้ตัวเล่นของ Google Drive */
+  function started(c){ if(ctl === c && c.auto && !c.counted){ c.counted = true; vstat(c.n, 'auto'); } }
+  function giveUp(c){
+    if(c.auto){ rounds[c.n.id] = VIDEO_MAX_ROUNDS; stopInline(); return; }
+    const host = c.layer.querySelector('.inline-player');
+    host.innerHTML = `<iframe src="${esc(drivePrev(c.n.media.id))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    c.video = null;
+    const ext = c.layer.querySelector('.ext'); if(ext) ext.hidden = false;
+    noEndDetect();
+  }
   function playInline(k, auto){
     const n = items[k], el = track.children[k];
     if(!n || !el || !n.media || playingEl === el) return;
     stopInline();
-    if(auto) vstat(n, 'auto'); else { hit(n); vstat(n, 'play'); delete userStopped[n.id]; }
+    if(!auto){ hit(n); vstat(n, 'play'); delete userStopped[n.id]; }   // เล่นอัตโนมัติจะนับเมื่อวิดีโอเริ่มเล่นจริง (started)
     const layer = document.createElement('div');
     layer.className = 'news-player';
     const info = n.body || n.link || (n.files || []).length;
     layer.innerHTML = `<div class="inline-player">${player(n)}</div>
       <div class="vbar">
         ${info ? `<button class="info" type="button" data-info>รายละเอียด ›</button>` : ''}
-        ${n.media.kind !== 'youtube' ? `<a class="ext" href="${esc(driveView(n.media.id))}" target="_blank" rel="noopener" title="เปิดดูใน Google Drive (กรณีเล่นในหน้านี้ไม่ได้)">เปิดใน Drive ↗</a>` : ''}
+        ${n.media.kind !== 'youtube' ? `<a class="ext" hidden href="${esc(driveView(n.media.id))}" target="_blank" rel="noopener" title="เปิดดูใน Google Drive (กรณีเล่นในหน้านี้ไม่ได้)">เปิดใน Drive ↗</a>` : ''}
         <span class="round" hidden></span>
         <button class="snd" type="button"></button>
         <button class="stop" type="button" aria-label="หยุดและปิดวิดีโอ" title="หยุดและปิดวิดีโอ"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -1777,15 +1878,7 @@ const News = (()=>{
     /* กดเล่นเอง = มีเสียง, เล่นอัตโนมัติ = ปิดเสียง (เว้นแต่เคยแตะเปิดเสียงไว้แล้ว) */
     ctl = { el, layer, n, k, auto: !!auto, muted: auto ? !wantSound : false, video: layer.querySelector('video'), yt: null, timer: 0 };
     const c = ctl;
-    if(c.video){
-      c.video.muted = c.muted;
-      c.video.addEventListener('ended', ()=>{ if(ctl === c) ended(); });
-      c.video.addEventListener('volumechange', paintBar);
-      c.video.play().catch(err=>{
-        if(ctl !== c || !c.video) return;
-        if(err && err.name === 'NotAllowedError' && !c.video.muted){ c.video.muted = c.muted = true; c.video.play().catch(()=>{}); paintBar(); }
-      });
-    } else mountYT(c);
+    if(c.video) mountFile(c); else mountYT(c);
     paintBar(); sync();
   }
   function stopInline(byUser){
