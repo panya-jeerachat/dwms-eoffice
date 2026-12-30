@@ -317,11 +317,19 @@ iframe.view{border:0;width:100%;height:100%;background:#fff;overflow:hidden}
 .news-player{position:absolute;inset:0;z-index:4;background:#000}
 .inline-player,.inline-player iframe,.inline-player video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .inline-player video{object-fit:contain}
-.vload{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;
-  background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.35),rgba(0,0,0,.6))}
+.vload{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:2;display:flex;align-items:center;gap:10px;color:#fff;
+  background:rgba(0,0,0,.55);padding:10px 16px;border-radius:99px;pointer-events:none}
 .vload[hidden]{display:none}
-.vload .ring{width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:#F05A28;border-right-color:#E0243A;animation:vspin .9s linear infinite}
-.vload b{font-size:15px}.vload small{font-size:22px;font-weight:800}
+.vload .ring{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#F05A28;border-right-color:#E0243A;animation:vspin .9s linear infinite}
+.vload b{font-size:14px}.vload small{font-size:14px;font-weight:800}
+.vprep{position:absolute;right:max(8px,2.4cqw);top:max(8px,2.4cqw);z-index:2;display:inline-flex;align-items:center;gap:.45em;color:#fff;
+  font-size:max(11px,1.8cqw);font-weight:600;background:rgba(20,6,10,.62);padding:.35em .8em;border-radius:99px}
+.vprep[hidden]{display:none}
+.vprep i{width:.9em;height:.9em;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:vspin .9s linear infinite}
+.news-player .vbar>*{transition:opacity .35s}
+.news-player.idle .vbar>*:not(.snd){opacity:0;pointer-events:none}
+.news-player.idle .vbar .snd span{display:none}
+.news-player.idle .vbar .snd{padding:0;width:36px;animation:none;opacity:.85}
 @keyframes vspin{to{transform:rotate(360deg)}}
 .vbar .ext[hidden]{display:none}
 .vbar{position:absolute;top:max(8px,1.6cqw);right:max(8px,1.6cqw);z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -1564,6 +1572,7 @@ const News = (()=>{
         ${coverTag(n)}
         <span class="badge-type">${n.type === 'video' ? svg('play') + ' วิดีโอ' : svg('doc') + ' เอกสาร PDF'}</span>
         ${n.type === 'video' ? `<button class="play" type="button" tabindex="-1" aria-label="เล่นวิดีโอ ${esc(n.title)}">${svg('play')}</button>` : ''}
+        ${n.type === 'video' && n.media && n.media.kind === 'drive' ? `<span class="vprep" data-vid="${esc(n.media.id)}" hidden><i></i><span>กำลังเตรียมวิดีโอ</span> <b>0%</b></span>` : ''}
         <div class="cap"><b>${esc(n.title)}</b>${attNote(n)}
           ${n.type === 'video' && (n.body || n.link || (n.files || []).length) ? `<button class="info-btn" type="button" tabindex="-1" data-info>รายละเอียด / ไฟล์แนบ ›</button>` : ''}</div></div>`;
     return `<div class="slide text t-${esc(n.theme||'red')}" role="group" ${label} data-k="${k}">
@@ -1633,7 +1642,7 @@ const News = (()=>{
     const m = n.media;
     if(m.kind === 'youtube') return `<div class="yt-host"></div>`;
     const poster = n.img ? src(n, 1920) : '';
-    return `<video controls muted playsinline webkit-playsinline preload="auto" ${poster ? `poster="${esc(poster)}"` : ''}></video>
+    return `<video muted playsinline webkit-playsinline preload="auto" disablepictureinpicture ${poster ? `poster="${esc(poster)}"` : ''}></video>
       <div class="vload" hidden><span class="ring"></span><b>กำลังเตรียมวิดีโอ</b><small>0%</small></div>`;
   }
 
@@ -1651,11 +1660,14 @@ const News = (()=>{
     const o = vids[id] || (vids[id] = { pct: 0, url: '', subs: new Set(), p: null });
     if(onPct){ o.subs.add(onPct); onPct(o.pct); }
     if(o.url) return Promise.resolve(o.url);
-    if(!o.p) o.p = loadVideoFile(id, o).then(u => (o.url = u), e => { o.p = null; throw e; });
+    if(!o.p) o.p = loadVideoFile(id, o).then(u => { o.url = u; setTimeout(autoMaybe, 0); return u; }, e => { o.p = null; o.fails = (o.fails || 0) + 1; throw e; });
     return o.p;
   }
   async function loadVideoFile(id, o){
-    const set = p => { o.pct = p; o.subs.forEach(f => { try{ f(p); }catch(e){} }); };
+    const set = p => {
+      o.pct = p; o.subs.forEach(f => { try{ f(p); }catch(e){} });
+      track.querySelectorAll('.vprep').forEach(el => { if(el.dataset.vid !== id) return; el.hidden = p >= 100; el.querySelector('b').textContent = p + '%'; });
+    };
     let cache = null;
     try{
       cache = await caches.open(VCACHE);
@@ -1663,6 +1675,7 @@ const News = (()=>{
       if(hit){ const bl = await hit.blob(); if(bl.size > 1000){ set(100); return URL.createObjectURL(bl); } }
     }catch(e){ cache = null; }
     if(!NEWS_API) throw new Error('no api');
+    set(0);
     const get = async i => {
       let last;
       for(let t = 0; t < 3; t++){
@@ -1683,7 +1696,7 @@ const News = (()=>{
     let done = 1, next = 1;
     set(Math.round(done / first.count * 100));
     const worker = async () => { while(next < first.count){ const i = next++; parts[i] = b64bytes((await get(i)).data); done++; set(Math.round(done / first.count * 100)); } };
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all([worker(), worker(), worker(), worker()]);
     const type = first.mime === 'video/webm' ? 'video/webm' : 'video/mp4';
     const blob = new Blob(parts, { type });
     if(blob.size !== first.size) throw new Error('ไฟล์ไม่ครบ');
@@ -1702,7 +1715,7 @@ const News = (()=>{
       }catch(e){}
       if(!VIDEO_AUTOPLAY || (navigator.connection && navigator.connection.saveData)) return;
       for(const id of ids){ try{ await videoFile(id); }catch(e){} }
-    }, 1500);
+    }, 300);
   }
 
   /* YouTube IFrame API: ใช้รู้ว่าวิดีโอจบเมื่อไร เพื่อเลื่อนไปข่าวถัดไป/เล่นซ้ำ (โหลดเมื่อมีข่าว YouTube เท่านั้น) */
@@ -1743,11 +1756,17 @@ const News = (()=>{
      - กด ✕ = หยุด และไม่เล่นอัตโนมัติเรื่องนั้นอีกจนกว่าจะเปิดหน้าใหม่ */
   let playingEl = null, ctl = null, wantSound = false;
   const rounds = {}, userStopped = {};
-  const canAuto = n => VIDEO_AUTOPLAY && n && n.type === 'video' && n.media && !userStopped[n.id] && (rounds[n.id] || 0) < VIDEO_MAX_ROUNDS;
+  const canAuto = n => VIDEO_AUTOPLAY && n && n.type === 'video' && n.media && !userStopped[n.id] && (rounds[n.id] || 0) < VIDEO_MAX_ROUNDS
+    && !(n.media.kind === 'drive' && vids[n.media.id] && vids[n.media.id].fails >= 2);
   function autoMaybe(){
     if(playingEl || current !== 'home' || document.hidden || dlg.open || x0 !== null) return;
     const n = items[idx];
-    if(canAuto(n)) playInline(idx, true);
+    if(!canAuto(n)) return;
+    if(n.media.kind === 'drive'){                 // ไฟล์ยังไม่พร้อม → ไม่ค้างหน้าจอ ให้สไลด์เลื่อนต่อ แล้วเล่นเมื่อพร้อม
+      const o = vids[n.media.id];
+      if(!o || !o.url){ videoFile(n.media.id).catch(()=>{}); return; }
+    }
+    playInline(idx, true);
   }
   const ICON_MUTED = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
   const ICON_SOUND = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -1827,6 +1846,7 @@ const News = (()=>{
   function mountFile(c){
     const v = c.video, box2 = c.layer.querySelector('.vload'), id = c.n.media.id;
     v.muted = c.muted;
+    v.controls = !c.auto;          // เล่นอัตโนมัติ = ภาพสะอาดไม่มีแถบควบคุมบัง (แตะที่วิดีโอเพื่อแสดงแถบควบคุม)
     v.addEventListener('ended', ()=>{ if(ctl === c) ended(); });
     v.addEventListener('volumechange', paintBar);
     v.addEventListener('playing', ()=>started(c));
@@ -1873,6 +1893,14 @@ const News = (()=>{
         <button class="stop" type="button" aria-label="หยุดและปิดวิดีโอ" title="หยุดและปิดวิดีโอ"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     box.appendChild(layer);
     box.classList.add('playing');
+    const wake = e => {
+      if(ctl && ctl.layer === layer && e && e.type === 'pointerdown' && !e.target.closest('.vbar') && ctl.video) ctl.video.controls = true;
+      layer.classList.remove('idle'); clearTimeout(layer._idle);
+      layer._idle = setTimeout(()=>layer.classList.add('idle'), 2500);
+    };
+    layer.addEventListener('pointerdown', wake);
+    layer.addEventListener('pointermove', e=>{ if(e.pointerType === 'mouse') wake(e); });
+    wake();
     el.classList.add('playing');
     playingEl = el;
     /* กดเล่นเอง = มีเสียง, เล่นอัตโนมัติ = ปิดเสียง (เว้นแต่เคยแตะเปิดเสียงไว้แล้ว) */
